@@ -3,6 +3,7 @@ package app.nightfall
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -10,7 +11,7 @@ import rikka.shizuku.Shizuku
 import java.util.concurrent.TimeUnit
 
 /**
- * Flugmodus an + Bluetooth aus über Shizuku (ADB-Rechte).
+ * Flugmodus an, Bluetooth aus, Bildschirm aus über Shizuku (ADB-Rechte).
  * Pro Aufgabe genau ein offizieller Android-Befehl, danach wird das Ergebnis geprüft.
  */
 object Radio {
@@ -67,6 +68,10 @@ object Radio {
         val btCommand = if (Build.VERSION.SDK_INT >= 33) "cmd bluetooth_manager disable"
                         else "svc bluetooth disable"
         exec(btCommand)
+
+        // 3) Bildschirm aus, wie ein kurzer Druck auf die Ein/Aus-Taste
+        screenOff(context)
+
         if (!waitUntil(8_000) { bluetoothOff() }) return Outcome.BLUETOOTH_FAILED
 
         return Outcome.OK
@@ -81,6 +86,12 @@ object Radio {
         if (!alive() || !permitted()) return
         exec("pm grant $SHIZUKU_PACKAGE android.permission.WRITE_SECURE_SETTINGS")
         exec("dumpsys deviceidle whitelist +$SHIZUKU_PACKAGE")
+    }
+
+    /** KEYCODE_SLEEP schaltet nur aus. KEYCODE_POWER würde einen dunklen Bildschirm einschalten. */
+    private fun screenOff(context: Context) {
+        val on = context.getSystemService(PowerManager::class.java)?.isInteractive == true
+        if (on) exec("input keyevent KEYCODE_SLEEP")
     }
 
     private fun airplaneOn(context: Context): Boolean =
